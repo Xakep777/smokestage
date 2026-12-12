@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block mockbar %}{% endblock %}
+{% block title %}{{ view.v.sentence if view.ok else 'Результат аналізу' }}{% endblock %}
+{% block content %}
+{% set v = view.v %}
+{% set icon_check %}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endset %}
+{% set icon_x %}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>{% endset %}
+
+<div class="page-head">
+  <div>
+    <a class="back" href="{{ url_for('index') }}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      Новий аналіз
+    </a>
+    <h1 class="page-title">Результат аналізу</h1>
+    {% if r.source %}<p class="page-sub">{{ 'Приклад' if r.source.kind == 'example' else 'Файл' }} «{{ r.source.name }}»{% if r.total_seconds and r.total_seconds >= 0.1 %} · аналіз тривав {{ r.total_seconds|seconds }}{% endif %}</p>{% endif %}
+  </div>
+  <div class="page-meta">
+    {% if view.video.duration %}<span class="chip"><span>Тривалість:</span> <b>{{ view.video.duration|seconds }}</b></span>{% endif %}
+    {% if view.video.width %}<span class="chip"><span>Кадр:</span> <b>{{ view.video.width }}×{{ view.video.height }}, {{ view.video.fps|num(0) }} к/с</b></span>{% endif %}
+  </div>
+</div>
+
+{% if view.mock %}
+<div class="alert alert--info" role="note">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+  <div><b>Демонстраційний результат</b><p>Моделі не запускались: висновок, графік і числа — приклад для перегляду інтерфейсу. Ключові кадри взято з вашого відео (або намальовано схематично).</p></div>
+</div>
+{% endif %}
+
+{% if not view.ok %}
+<div class="alert alert--warn" role="alert">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5h.01"/></svg>
+  <div><b>Висновку про куріння немає: аналіз завершено не повністю</b><p class="analysis-error">{{ view.error or 'Не всі кроки аналізу вдалося виконати.' }}</p>
+    {% if view.failed_steps %}<p class="muted-line">Не виконано: {% for s in view.failed_steps %}{{ s.label }}{{ ', ' if not loop.last }}{% endfor %}. Подробиці — у технічних деталях нижче.</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if view.ok %}
+<section class="card verdict {{ 'verdict--smoking' if v.is_smoking else 'verdict--clear' }} rel-{{ view.rel_class }}" aria-labelledby="verdict-title">
+  <div class="verdict-body">
+    <div class="verdict-status">
+      <span class="verdict-icon" aria-hidden="true">
+        {% if v.is_smoking %}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h13v3H3z"/><path d="M19 15v3M19.5 11.5c0-2-1.5-2-1.5-4s1.5-2 1.5-3.5"/></svg>
+        {% else %}
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        {% endif %}
+      </span>
+      <span class="badge {{ 'badge--bad' if v.is_smoking else 'badge--good' }}">{{ 'Куріння' if v.is_smoking else 'Не куріння' }}</span>
+      {% if v.reliability == 'знижена' %}<span class="badge badge--warn">Знижена надійність</span>{% endif %}
+    </div>
+    <h2 class="verdict-title" id="verdict-title">{{ v.sentence }}</h2>
+    <p class="verdict-reason">Імовірність «{{ v.class_ua }}» — {{ view.p_top }}{% if view.key_stage_name %} · найважливіший етап — {{ view.key_stage_name }}{% endif %}.</p>
+    <div class="rel-inline">
+      <span class="meter meter--{{ view.rel_class }}" aria-hidden="true">{% for on in view.segments %}<i{% if on %} class="on"{% endif %}></i>{% endfor %}</span>
+      <p class="rel-inline-text"><b>Надійність висновку: <strong class="reliability-value">{{ v.reliability }}</strong></b>{% if view.reason %} — {{ view.reason }}.{% endif %}</p>
+      <a href="#reliability">Докладніше →</a>
+    </div>
+  </div>
+  <div class="verdict-media">
+    {% if video %}
+    {% set poster = (view.keyframes|selectattr('stage', 'equalto', view.key_stage)|list or view.keyframes or [none])[0] %}
+    <video controls preload="metadata" playsinline src="{{ url_for('result_file', rid=rid, name=video) }}"{% if poster %} poster="{{ url_for('result_file', rid=rid, name=poster.file) }}"{% endif %} aria-label="Проаналізоване відео"></video>
+    {% elif view.keyframes %}
+    {% set kf = (view.keyframes|selectattr('stage', 'equalto', view.key_stage)|list or view.keyframes)[0] %}
+    <img src="{{ url_for('result_file', rid=rid, name=kf.file) }}" alt="Кадр етапу «{{ kf.stage_full }}»">
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if view.warnings %}
+<div class="notes">
+{% for w in view.warnings %}
+<div class="alert alert--note" role="note">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg>
+  <div><p>{{ w }}</p></div>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if view.timeline_wide %}
+<section class="card timeline-card" aria-labelledby="timeline-title">
+  <div class="card-h">
+    <h2 id="timeline-title">Етапи жесту на часовій шкалі</h2>
+    <span class="sub">{% if view.n_cycles %}знайдено жестів «рука — рот»: {{ view.n_cycles }}{% else %}жесту «рука — рот» не знайдено{% endif %}</span>
+  </div>
+  <div class="card-b">
+    <ul class="legend" aria-label="Позначення">
+      {% for s in ['raise', 'hold', 'lower', 'exhale'] %}<li><span class="swatch band-{{ s }}" aria-hidden="true"></span>{{ stage_ua[s]|cap }}</li>{% endfor %}
+      <li><span class="key s-d" aria-hidden="true"></span>відстань «рука — рот»</li>
+      {% if r.timeline and r.timeline.near_thr %}<li><span class="key s-thr" aria-hidden="true"></span>поріг «рука біля рота»</li>{% endif %}
+      {% if view.window %}<li><span class="key s-win" aria-hidden="true"></span>проаналізований фрагмент {{ view.window[0]|num }}–{{ view.window[1]|num }}&nbsp;с</li>{% endif %}
+    </ul>
+    {{ view.timeline_wide }}{{ view.timeline_compact }}
+    <p class="table-note">Лінія — відстань від найближчої точки кисті до центру рота, поділена на ширину голови (0 — рука торкається рота). Розриви — кадри, де руку чи обличчя не видно. Кольорові смуги — етапи, знайдені автоматично за цією кривою.</p>
+  </div>
+</section>
+{% endif %}
+
+<div class="detail">
+  <div class="stack">
+    {% if view.contrib or view.explanation or view.features %}
+    <section class="card" aria-labelledby="why-title">
+      <div class="card-h"><h2 id="why-title">{{ 'Що вплинуло на рішення' if view.ok else 'Що видно на відео' }}</h2>{% if view.contrib_models %}<span class="sub">значення Шеплі · {{ view.contrib_models|join(', ') }}</span>{% endif %}</div>
+      <div class="card-b">
+        {% if view.contrib %}
+        <p class="section-note">Скільки кожен етап додав до переваги «куріння» над найближчою схожою дією — «{{ view.pair_name }}». Етапи по черзі приховувались у вхідних даних моделей; праворуч — внесок за «куріння», ліворуч — проти.</p>
+        <ul class="contrib" aria-label="Внесок етапів">
+          {% for c in view.contrib %}
+          <li class="contrib-row{{ ' is-key' if c.key }}">
+            <span class="contrib-name"><span class="swatch band-{{ c.stage }}" aria-hidden="true"></span>{{ c.name|cap }}{% if c.key %} <span class="badge badge--sm badge--brand">головний</span>{% endif %}</span>
+            <span class="contrib-track" aria-hidden="true"><span class="contrib-bar contrib-bar--{{ c.side }}" style="{{ 'left: 50%' if c.side == 'pos' else 'right: 50%' }}; width: {{ c.width }}%"></span></span>
+            <span class="contrib-val num {{ 'is-bad' if c.side == 'pos' else 'is-good' }}">{{ c.text }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="contrib-axis" aria-hidden="true"><span>← за «{{ view.pair_name }}»</span><span>за «куріння» →</span></div>
+        {% endif %}
+        {% if view.explanation %}
+        <ul class="explain">
+          {% for s in view.explanation %}<li>{{ s }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        {% if view.features %}
+        <h3 class="sub-h">Ключові ознаки</h3>
+        <div class="table-wrap">
+          <table class="data-table plain">
+            <thead><tr><th scope="col">Ознака</th><th scope="col" class="num">Значення</th></tr></thead>
+            <tbody>{% for f in view.features %}<tr><td>{{ f.label }}</td><td class="num">{{ f.value }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    {% if view.keyframes %}
+    <section class="card" aria-labelledby="kf-title">
+      <div class="card-h"><h2 id="kf-title">Ключові кадри</h2><span class="sub">середина кожного етапу головного жесту</span></div>
+      <div class="card-b">
+        <div class="kf-grid">
+          {% for kf in view.keyframes %}
+          <figure class="kf{{ ' is-key' if kf.stage == view.key_stage }}">
+            <img src="{{ url_for('result_file', rid=rid, name=kf.file) }}" alt="Кадр етапу «{{ kf.stage_full }}», {{ kf.t|num(1) }} с" loading="lazy">
+            <figcaption><span class="swatch band-{{ kf.stage }}" aria-hidden="true"></span><b>{{ kf.stage_name|cap }}</b><span class="num">{{ kf.t|num(1) }}&nbsp;с</span></figcaption>
+          </figure>
+          {% endfor %}
+        </div>
+        {% if not view.mock %}<p class="table-note">Рамкою позначено область «рука + рот», у якій шукаються предмети (якщо руку й рот вдалося знайти).</p>{% endif %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="stack" aria-label="Імовірності, надійність і моделі">
+    {% if view.ok %}
+    <section class="card" aria-labelledby="probs-title">
+      <div class="card-h"><h2 id="probs-title">Імовірності класів</h2><span class="sub">після поєднання моделей</span></div>
+      <div class="card-b card-b--flush">
+        <table class="data-table probs">
+          <tbody>
+            {% for p in view.probs %}
+            <tr{% if loop.first %} class="row-top"{% endif %}>
+              <th scope="row">{{ p.name|cap }}</th>
+              <td class="prob-bar-cell" aria-hidden="true"><span class="bar"><i class="{{ 'is-smoke' if p.cls == 'smoking' else '' }}" style="width: {{ p.width }}%"></i></span></td>
+              <td class="num">{{ p.text }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="reliability" aria-labelledby="rel-title">
+      <div class="card-h"><h2 id="rel-title">Надійність висновку</h2></div>
+      <div class="card-b">
+        <div class="rel-level rel-level--{{ view.rel_class }}"><b>{{ v.reliability|cap }}</b><span>{{ view.notches }} з 3</span></div>
+        <div class="meter meter--lg meter--{{ view.rel_class }}" aria-hidden="true">{% for on in view.segments %}<i{% if on %} class="on"{% endif %}></i>{% endfor %}</div>
+        {% if view.reason %}<p class="rel-reason">{{ view.reason|cap }}.</p>{% endif %}
+        <ul class="conds">
+          <li class="cond">Згода моделей з висновком<b class="num">{{ v.agreement|pct }}</b></li>
+          <li class="cond">Кадри, де видно руку й рот<b class="num">{{ view.quality.valid_frac|pct }}</b></li>
+          <li class="cond">Кадри, де знайдено позу<b class="num">{{ view.quality.pose_frac|pct }}</b></li>
+          <li class="cond">Кадри, де знайдено обличчя<b class="num">{{ view.quality.face_frac|pct }}</b></li>
+        </ul>
+        <p class="rel-more"><a href="{{ url_for('method') }}#reliability-title">Як визначається надійність →</a></p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="models-title">
+      <div class="card-h"><h2 id="models-title">Окремі моделі</h2></div>
+      <div class="card-b card-b--flush">
+        <table class="data-table models">
+          <thead><tr><th scope="col">Модель</th><th scope="col">Найімовірніше</th><th scope="col" class="num">Куріння</th></tr></thead>
+          <tbody>
+            {% for m in view.models %}
+            <tr>
+              <th scope="row">{{ m.name }}<span class="ci">{{ m.net }}</span></th>
+              {% if m.available %}
+              <td>{{ m.top }} <span class="muted">{{ m.p }}</span></td><td class="num">{{ m.smoking }}</td>
+              {% else %}
+              <td colspan="2" class="muted">недоступна</td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <details class="card more"{% if not view.ok %} open{% endif %}>
+      <summary class="card-h">
+        <h2 class="summary-title">Технічні деталі</h2>
+        <span class="sub">кроки аналізу
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+      </summary>
+      <div class="card-b">
+        <ul class="steps">
+          {% for s in view.steps %}
+          <li class="step-row">
+            <span class="badge badge--sm {{ 'badge--good' if s.ok else 'badge--warn' }}">{{ icon_check if s.ok else icon_x }}{{ 'так' if s.ok else 'ні' }}</span>
+            <span class="step-label">{{ s.label }}{% if s.error %}<code class="step-err">{{ s.error }}</code>{% endif %}</span>
+            <span class="num muted">{{ s.seconds|num(1) }} с</span>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="hint">Ці самі дані у форматі JSON: <a href="{{ url_for('api_result', rid=rid) }}"><code>/api/result/{{ rid }}</code></a>.</p>
+      </div>
+    </details>
+  </aside>
+</div>
+{% endblock %}

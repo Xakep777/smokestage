@@ -1,0 +1,26 @@
+{
+ "note": "Sizes of the model files of the release, checked by scripts/launcher.py.",
+ "models": {
+  "models_cache/detector/cigarette_yolo11n.pt": 5468378,
+  "models_cache/mediapipe/face_landmarker.task": 3758596,
+  "models_cache/mediapipe/hand_landmarker.task": 7819105,
+  "models_cache/mediapipe/pose_landmarker_full.task": 9398198,
+  "models_cache/torch/hub/checkpoints/resnet50-11ad3fa6.pth": 102540417,
+  "models_cache/ultralytics/yolo11n.pt": 5613764
+ },
+ "checkpoints": {
+  "outputs/checkpoints/frames/seed0.pt": 8448951,
+  "outputs/checkpoints/frames/seed1.pt": 8448951,
+  "outputs/checkpoints/frames/seed2.pt": 8448951,
+  "outputs/checkpoints/r2plus1d/seed0.pt": 125383219,
+  "outputs/checkpoints/stage/seed0.joblib": 1851282,
+  "outputs/checkpoints/stage/seed1.joblib": 1424338,
+  "outputs/checkpoints/stage/seed2.joblib": 1884434,
+  "outputs/checkpoints/stgcn/seed0.pt": 8023027,
+  "outputs/checkpoints/stgcn/seed1.pt": 8023027,
+  "outputs/checkpoints/stgcn/seed2.pt": 8023027,
+  "outputs/results/fusion/fusion.joblib": 5164,
+  "outputs/results/fusion/reliability.json": 1103,
+  "outputs/results/stages/stage_params.json": 1224
+ }
+}

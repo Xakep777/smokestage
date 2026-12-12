@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Аналіз відео{% endblock %}
+{% block content %}
+<section class="hero">
+  <span class="badge badge--brand">Для відео з жестом «рука — рот»</span>
+  <h1>Це куріння чи схожа дія?</h1>
+  <p class="lead">
+    Завантажте коротке відео, де людина підносить руку до рота. Система розкладе жест на етапи —
+    піднесення, затримку біля рота, опускання й видих — і дасть один висновок: куріння це чи схожа дія
+    ({{ classes|join(', ') }}), а також покаже, який етап найбільше вплинув на рішення.
+  </p>
+</section>
+
+{% if error %}
+<div class="alert alert--error" role="alert">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+  <div><b>Не вдалося почати аналіз</b><p>{{ error }}</p></div>
+</div>
+{% endif %}
+
+<div class="home-grid">
+  <form id="analyze-form" class="card form-card js-analyze" method="post" action="{{ url_for('analyze') }}" enctype="multipart/form-data">
+    <div class="card-b">
+      <div class="field">
+        <span class="field-label" id="video-label"><span class="step-n" aria-hidden="true">1</span>Відео</span>
+        <div class="drop" id="dropzone" tabindex="0" role="button" aria-labelledby="video-label" aria-describedby="dropzone-hint">
+          <input type="file" id="video-input" name="video" accept=".mp4,.avi,.mov,.webm,.mkv,video/*" hidden>
+          <div class="drop-empty">
+            <span class="drop-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>
+            </span>
+            <span class="drop-title">Перетягніть відео сюди або <u>виберіть файл</u></span>
+            <span class="drop-hint" id="dropzone-hint">MP4, AVI, MOV, WebM або MKV, до {{ max_mb }} МБ</span>
+          </div>
+          <div class="drop-file" id="drop-file" hidden>
+            <span class="drop-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>
+            </span>
+            <span class="drop-title" id="file-name"></span>
+            <span class="drop-hint" id="file-size"></span>
+          </div>
+        </div>
+        <p class="hint">Найкраще — 5–15 секунд, обличчя й руки людини добре видно. Довші відео обрізаються до перших 60 с, а моделі аналізують 10-секундний фрагмент навколо головного жесту.</p>
+      </div>
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary btn-lg" type="submit" id="submit-btn">
+        <span class="btn-label">Аналізувати відео</span>
+        <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <p class="busy-note" id="busy-note" role="status" aria-live="polite" hidden><b>Аналізую відео…</b> Спершу визначається поза в кожному кадрі, потім працюють моделі. Зазвичай це триває до хвилини.</p>
+      <p class="status-hint">Відео обробляється на цьому комп'ютері й зберігається в теці <code>outputs/uploads</code>.</p>
+    </div>
+  </form>
+
+  <aside class="card examples" aria-labelledby="examples-title">
+    <div class="card-h"><h2 id="examples-title">Приклади</h2>{% if mock %}<a class="sub" href="{{ url_for('demo') }}">готовий результат →</a>{% endif %}</div>
+    {% if examples %}
+    <ul class="ex-list">
+      {% for ex in examples %}
+      <li class="ex">
+        <span class="ex-thumb" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.5v13l10-6.5z"/></svg></span>
+        <div class="ex-body">
+          <span class="ex-title">{{ ex.title }}</span>
+          <p class="ex-note">{% if ex.note %}{{ ex.note }} · {% endif %}{{ ex.size_mb|num(1) }} МБ</p>
+        </div>
+        <form method="post" action="{{ url_for('analyze') }}" class="js-analyze">
+          <input type="hidden" name="example" value="{{ ex.file }}">
+          <button type="submit" class="link-btn link-btn--strong"><span class="btn-label">Аналізувати</span></button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="card-b">
+      <p class="empty-note">Прикладів відео поки немає. Щоб вони з'явилися тут, покладіть короткі ролики
+        (MP4, WebM) у теку <code>webapp/static/examples</code>.</p>
+      {% if mock %}<p class="empty-note">У демонстраційному режимі можна одразу <a href="{{ url_for('demo') }}">переглянути приклад результату</a>.</p>{% endif %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+<section class="how" aria-labelledby="how-title">
+  <div class="how-h">
+    <h2 id="how-title">Як це працює</h2>
+    <a href="{{ url_for('method') }}">Докладніше про метод →</a>
+  </div>
+  <div class="how-grid">
+    <div class="card how-item">
+      <span class="how-ico" aria-hidden="true">1</span>
+      <h3>Поза і жест</h3>
+      <p>MediaPipe знаходить у кожному кадрі тіло, губи й пальці. З них рахується відстань «рука — рот», і жест ділиться на етапи.</p>
+    </div>
+    <div class="card how-item">
+      <span class="how-ico" aria-hidden="true">2</span>
+      <h3>Чотири моделі</h3>
+      <p>Ознаки етапів, кадри, скелет і відеофрагмент оцінюють окремі моделі; детектор шукає біля рота сигарету, чашку чи телефон.</p>
+    </div>
+    <div class="card how-item">
+      <span class="how-ico" aria-hidden="true">3</span>
+      <h3>Висновок і пояснення</h3>
+      <p>Оцінки поєднуються в один висновок з рівнем надійності, а значення Шеплі показують, який етап вирішив справу.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

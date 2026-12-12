@@ -1,0 +1,16 @@
+# Libraries used during development (Python 3.12). Exact versions go to requirements-lock.txt.
+torch==2.14.1
+torchvision==0.29.1
+mediapipe==1.1.1        # Tasks API: pose, hand and face landmarks (mouth corners, fingertips)
+opencv-contrib-python   # the only OpenCV package kept (mediapipe needs contrib; scripts/launcher.py removes opencv-python)
+ultralytics             # YOLO11n detector and YOLO11n-pose baseline (AGPL-3.0)
+captum                  # stage ablation / attribution
+numpy
+scipy
+pandas
+scikit-learn
+matplotlib
+flask
+huggingface_hub
+tqdm
+pytest

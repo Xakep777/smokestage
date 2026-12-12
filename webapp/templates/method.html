@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Про метод{% endblock %}
+{% block content %}
+<section class="hero hero--page">
+  <span class="badge badge--brand">Про метод</span>
+  <h1>Метод етапів жесту «рука — рот»</h1>
+  <p class="lead">Метод визначення значущості просторово-часових ознак для нейромережевої диференціації
+    візуально подібних до тютюнопаління поведінкових дій.</p>
+</section>
+
+<div class="sections">
+  <section class="card novelty" id="novelty" aria-labelledby="novelty-title">
+    <div class="card-h"><h2 id="novelty-title">Наукова новизна</h2><span class="badge badge--sm badge--brand">за остаточними результатами</span></div>
+    <div class="card-b">
+      <blockquote class="novelty-quote"><p>Вперше запропоновано метод визначення значущості просторово-часових ознак для нейромережевої диференціації візуально подібних до тютюнопаління поведінкових дій, у якому жест «рука до рота» автоматично ділиться за точками скелета на відео на етапи (рука піднімається, затримується біля рота, опускається, видих), а для кожної пари «куріння — схожа дія» вимірюється, наскільки погіршується розрізнення, якщо приховати один етап. На відміну від відомих підходів, де етапи виділяли датчиками на зап'ясті або ручними правилами без оцінки їхньої ваги, метод показав, що для всіх восьми пар вирішальною є затримка руки біля рота (її приховування знижує AUC на 0,03–0,10), тоді як підйом і опускання руки майже не впливають (не більше 0,01); для пиття, інгалятора, позіхання й сякання носа перевага затримки статистично значуща навіть порівняно з приховуванням випадкового фрагмента такої ж довжини. Поєднання чотирьох моделей (трьох нейромереж і градієнтного бустингу) розрізняє 9 дій з точністю 82,6 % (AUC «куріння — схожа дія» 0,97–1,00), а для 70 % відео, яким система дає «високу» надійність, висновок правильний у 94 % випадків. Це зменшує хибні тривоги, коли людина п'є каву чи користується інгалятором, і корисне для систем контролю водія та камер у зонах, де заборонено курити.</p></blockquote>
+      <p class="hint">Поділ затяжки на фази раніше описували для носимих датчиків на зап'ясті (RisQ, puffMarker,
+        Odhiambo та ін.). Таблиці й графіки, з яких отримано ці висновки, — у розділі
+        <a href="{{ url_for('experiments') }}#significance">Експерименти → Значущість етапів жесту</a>.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="scheme-title">
+    <div class="card-h"><h2 id="scheme-title">Схема методу</h2><span class="sub">шість кроків від відео до висновку</span></div>
+    <div class="card-b">
+      <ol class="scheme-steps">
+        <li class="scheme-box">
+          <span class="scheme-n">1</span>
+          <h3>Поза в кожному кадрі</h3>
+          <p>MediaPipe знаходить 33 точки тіла, точки губ і 52 коефіцієнти міміки обличчя, 21 точку кожної кисті — 10 кадрів за секунду.</p>
+        </li>
+        <li class="scheme-box">
+          <span class="scheme-n">2</span>
+          <h3>Сигнал «рука — рот»</h3>
+          <p>Відстань від найближчої точки кисті до центру рота, поділена на ширину голови, згладжена за часом.</p>
+        </li>
+        <li class="scheme-box">
+          <span class="scheme-n">3</span>
+          <h3>Етапи жесту</h3>
+          <p>Прозорі правила без навчання ділять жест на піднесення → затримку → опускання → видих; піднесення, затримку й опускання перевірено на розмітці EatSense (видиху там немає).</p>
+        </li>
+        <li class="scheme-box">
+          <span class="scheme-n">4</span>
+          <h3>Предмет біля рота</h3>
+          <p>YOLO11n, донавчений на сигаретах, і класи COCO (чашка, пляшка, телефон, прибори, їжа, зубна щітка) — лише в області «рука + рот».</p>
+        </li>
+        <li class="scheme-box">
+          <span class="scheme-n">5</span>
+          <h3>Чотири моделі й поєднання</h3>
+          <p>Ознаки етапів (градієнтний бустинг), кадри (ResNet-50 + трансформер), скелет (ST-GCN) і відеофрагмент (R(2+1)D-18) оцінюють окремо; логістична регресія поєднує їх в один висновок із рівнем надійності. Моделі бачать 10-секундне вікно навколо головного жесту — як у навчальних кліпах.</p>
+        </li>
+        <li class="scheme-box scheme-box--out">
+          <span class="scheme-n">6</span>
+          <h3>Значущість етапів</h3>
+          <p>На тестових відео етапи по черзі приховуються й вимірюється падіння розрізнення «куріння — схожа дія» (ΔAUC). Для завантаженого відео — точні значення Шеплі 4 етапів для поєднаного висновку.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card" aria-labelledby="classes-title">
+      <div class="card-h"><h2 id="classes-title">Що розрізняє система</h2><span class="sub">9 класів</span></div>
+      <div class="card-b">
+        <ul class="chips-list">
+          {% for key, name in classes %}<li><span class="badge badge--sm {{ 'badge--bad' if key == 'smoking' else 'badge--neutral' }}">{{ name }}</span></li>{% endfor %}
+        </ul>
+        <p class="hint">Куріння і вісім дій, у яких рука так само підноситься до рота.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="lit-title">
+      <div class="card-h"><h2 id="lit-title">Що відомо з літератури</h2></div>
+      <div class="card-b">
+        <div class="table-wrap">
+          <table class="data-table plain">
+            <thead><tr><th scope="col">Етап</th><th scope="col" class="num">Тривалість</th><th scope="col">Джерело</th></tr></thead>
+            <tbody>
+              <tr><td>Затяжка (рука біля рота)</td><td class="num">≈ 1,9 ± 0,8 с</td><td>Blank et al., 2009</td></tr>
+              <tr><td>Піднесення / опускання руки</td><td class="num">≈ 0,8 с</td><td>Odhiambo et al., 2020</td></tr>
+              <tr><td>Ковток із склянки</td><td class="num">1,71 с</td><td>Alt Murphy et al., 2006</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Тривалості затримки при курінні й питті близькі, тож одна лише тривалість їх майже не
+          розрізняє — тому метод міряє внесок усіх етапів разом із предметом у руці та формою губ.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="data-title">
+    <div class="card-h"><h2 id="data-title">Дані</h2><span class="sub">набори та ліцензії</span></div>
+    <div class="card-b">
+      <div class="table-wrap">
+        <table class="data-table names">
+          <thead><tr><th scope="col">Набір</th><th scope="col">Для чого</th><th scope="col">Ліцензія</th></tr></thead>
+          <tbody>
+            <tr><td>Kinetics-600 / Kinetics-700-2020</td><td>Навчання, валідація й тест (9 класів). У валідації й тесті — лише відео YouTube, яких немає в навчальній частині Kinetics-400 (на ній навчено ваги R(2+1)D-18), поділ за ідентифікатором відео.</td><td>Анотації — CC BY 4.0 (за вторинним джерелом); відео — з YouTube, права належать авторам</td></tr>
+            <tr><td>HMDB51</td><td>Зовнішній тест: smoke, drink, eat; chew, talk, laugh, smile, kiss — як «інші дії» для оцінки хибних тривог.</td><td>CC BY 4.0</td></tr>
+            <tr><td>EatSense</td><td>Еталонна покадрова розмітка етапів (рука до рота → піднесення, їсти / пити → затримка, рука від рота → опускання). Кадри EatSense на сайті не показуються.</td><td>Лише для академічного використання</td></tr>
+            <tr><td>CigDet</td><td>Донавчання детектора сигарет (446 навчальних і 111 тестових зображень).</td><td>CC BY 4.0</td></tr>
+            <tr><td>Smoker Detection</td><td>«Важкі» приклади без сигарети (пиття, інгалятор, телефон, кашель) для детектора. CigDet зроблено з його зображень куріння, тому на них детектор не оцінюється.</td><td>CC BY 4.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {% if counts %}
+      <h3 class="split-h">Кількість кліпів <span class="h-note">· з data/clips.csv</span></h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Клас</th><th scope="col" class="num">Навчання</th><th scope="col" class="num">Валідація</th><th scope="col" class="num">Тест</th><th scope="col" class="num">HMDB51</th></tr></thead>
+          <tbody>
+            {% for row in counts.rows %}<tr><td>{{ row.name|cap }}</td>{% for n in row.counts %}<td class="num">{{ n if n else '—' }}</td>{% endfor %}</tr>{% endfor %}
+            {% if counts.other_hmdb %}<tr><td>Інші дії (HMDB51)</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">{{ counts.other_hmdb }}</td></tr>{% endif %}
+            <tr class="row-key"><td>Разом</td>{% for n in counts.totals %}<td class="num">{{ n }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="nets-title">
+    <div class="card-h"><h2 id="nets-title">Нейромережі та інструменти</h2><span class="sub">усе працює локально, без інтернету</span></div>
+    <div class="card-b">
+      <div class="table-wrap">
+        <table class="data-table names">
+          <thead><tr><th scope="col">Модель</th><th scope="col">Роль у методі</th><th scope="col">Ліцензія</th></tr></thead>
+          <tbody>
+            <tr><td>MediaPipe Pose, Hand, Face Landmarker</td><td>Точки тіла, кистей і губ, коефіцієнти міміки (CPU)</td><td>Apache-2.0</td></tr>
+            <tr><td>YOLO11n (Ultralytics)</td><td>Предмети біля рота: класи COCO і донавчений клас «сигарета»</td><td>AGPL-3.0</td></tr>
+            <tr><td>Градієнтний бустинг (scikit-learn)</td><td>Модель ознак етапів: тривалості, швидкості, форма губ, предмети, ритм</td><td>BSD-3-Clause</td></tr>
+            <tr><td>ResNet-50 (torchvision, ImageNet) + трансформер</td><td>Модель кадрів: ознаки всього кадру й області «рука + рот», 5 кадрів/с</td><td>BSD (код torchvision)</td></tr>
+            <tr><td>ST-GCN (Yan et al., 2018)</td><td>Скелетна модель: власна реалізація на PyTorch, навчена з нуля на 24 точках</td><td>Оригінал — BSD-2-Clause</td></tr>
+            <tr><td>R(2+1)D-18 (torchvision, Kinetics-400)</td><td>Відеомодель на 16 кадрах головного жесту (вікно 6,4 с)</td><td>BSD (код torchvision)</td></tr>
+            <tr><td>Логістична регресія (scikit-learn)</td><td>Поєднання чотирьох моделей в один висновок</td><td>BSD-3-Clause</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card" aria-labelledby="reliability-title">
+      <div class="card-h"><h2 id="reliability-title">Надійність висновку</h2></div>
+      <div class="card-b prose">
+        <p>Висновок дається завжди, а поруч — його надійність: <b>висока</b>, <b>середня</b> або <b>знижена</b>.
+          Вона залежить від трьох речей:</p>
+        <ul>
+          <li>імовірності висновку після поєднання моделей;</li>
+          <li>частки окремих моделей, згодних із цим висновком;</li>
+          <li>частки кадрів, де видно руку й рот.</li>
+        </ul>
+        <p>Знижена — імовірність нижча за поріг або поза видна на замалій частці кадрів; висока — імовірність
+          достатня і з висновком згодна достатня частка моделей; інакше — середня. Пороги підбираються лише на
+          валідаційній вибірці так, щоб «висока» була правильною щонайменше в заданій частці випадків; їхні значення
+          й перевірку на тесті — див. <a href="{{ url_for('experiments') }}#hmdb">Експерименти</a>.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sig-title">
+      <div class="card-h"><h2 id="sig-title">Як міряється значущість етапів</h2></div>
+      <div class="card-b prose">
+        <ul>
+          <li>Для кожної пари «куріння — X» рахується AUC за різницею оцінок «куріння» і X на тестових відео.</li>
+          <li>Етап приховується трьома способами: «заморожування» попереднього кадру, нейтральне заповнення,
+            вилучення кадрів; головна таблиця — заморожування, середнє всіх послідовнісних моделей і сідів.</li>
+          <li>ΔAUC — падіння AUC без етапу; 95 % довірчі інтервали — парний бутстреп за відео YouTube (кліпи одного
+            відео вибираються разом).</li>
+          <li>Контроль — випадковий фрагмент тієї ж довжини поза жестом; етап порівнюється з ним лише на кліпах, де
+            фрагмент повністю поза жестом. Ключовий етап — найбільше ΔAUC серед етапів, у яких ДІ вище нуля і падіння
+            більше, ніж від контрольного фрагмента.</li>
+          <li>Точні значення Шеплі: 4 етапи, 16 комбінацій; для моделі етапів — ще й повтори жесту (32 комбінації).
+            Стійкість порядку етапів — τ Кендалла.</li>
+        </ul>
+        <p>Числові результати — див. <a href="{{ url_for('experiments') }}#significance">Експерименти</a>.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="limits-title">
+    <div class="card-h"><h2 id="limits-title">Обмеження</h2></div>
+    <div class="card-b prose">
+      <ul>
+        <li>Кліпи Kinetics тривають близько 10 с, а між затяжками зазвичай минає 18–28 с, тож у кліпі здебільшого
+          одна затяжка: ознаки повторюваності на цих даних перевіряються обмежено.</li>
+        <li>Метод розрахований на відео, де видно обличчя й руки; якщо їх видно на малій частці кадрів, надійність
+          висновку знижується.</li>
+        <li>Детектор сигарет навчено на невеликому наборі зображень; його впевненість — лише одна з ознак.</li>
+        <li>Етап «видих» не перевірено на еталонній розмітці: в EatSense такої розмітки немає.</li>
+        <li>HMDB51 — фрагменти фільмів, тобто інший домен, ніж відео YouTube з Kinetics; там точність помітно
+          нижча.</li>
+        <li>Завантажене відео обрізається до 60 с, а моделі аналізують 10-секундне вікно навколо головного жесту,
+          тож жести поза цим вікном на висновок не впливають.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

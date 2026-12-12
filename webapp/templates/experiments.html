@@ -1,0 +1,582 @@
+{% extends "base.html" %}
+{% block title %}Експерименти{% endblock %}
+{% macro chev() %}<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>{% endmacro %}
+{% macro head(n, id, title, sub='') -%}
+<div class="card-h"><h2 id="{{ id }}-title"><span class="sec-n" aria-hidden="true">{{ n }}</span>{{ title }}</h2>{% if sub %}<span class="sub">{{ sub }}</span>{% endif %}</div>
+{%- endmacro %}
+{% macro fig(f, cls='') -%}
+{% if f %}<figure class="figure {{ cls }}">
+  <a class="zoom" href="{{ f.url }}" data-caption="{{ f.caption }}" title="Відкрити в повному розмірі"><img src="{{ f.url }}" alt="{{ f.caption }}" loading="lazy"></a>
+  <figcaption>{{ f.caption }} <a class="file-link" href="{{ f.url }}">{{ f.file }}</a></figcaption>
+</figure>{% endif %}
+{%- endmacro %}
+{% macro cell(c, cls='') -%}
+<td class="num {{ cls }}{% if c.key %} cell-key{% elif c.top %} cell-top{% endif %}{% if c.v is none %} cell-na{% elif c.pos %} cell-sig{% elif c.ci %} cell-ns{% endif %}">{{ c.text }}{% if c.ci %}<span class="ci">{{ c.ci }}</span>{% endif %}</td>
+{%- endmacro %}
+{% macro missing(files) -%}
+<p class="missing-note">Даних для цього розділу ще немає: потрібен файл {{ files }} у теці <code>outputs/results</code>.</p>
+{%- endmacro %}
+{% macro expander(title) -%}
+<details class="expander"><summary>{{ title }}{{ chev() }}</summary><div class="expander-b">{{ caller() }}</div></details>
+{%- endmacro %}
+{% macro legend_sig() -%}
+<ul class="cell-legend" aria-label="Позначення в таблиці">
+  <li><span class="sw sw-key"></span>ключовий етап (суворий критерій)</li>
+  <li><span class="sw sw-top"></span>найбільше падіння AUC у парі</li>
+  <li><b>жирне</b> — 95&nbsp;% ДІ вище нуля</li>
+  <li><span class="muted">сіре</span> — ДІ перетинає нуль (ефект не доведено)</li>
+</ul>
+{%- endmacro %}
+{% block content %}
+{% set s = data.sections %}
+{% set T = data.titles %}
+<section class="hero hero--page">
+  <span class="badge badge--brand">Результати</span>
+  <h1>Експерименти</h1>
+  <p class="lead">Як чотири моделі та їх поєднання розрізняють куріння і схожі дії на тестових відео, яких вони не
+    бачили під час навчання, як проходило навчання, наскільки точно виділяються етапи жесту і — головне — які етапи
+    жесту «рука — рот» найважливіші для кожної пари «куріння — схожа дія».</p>
+</section>
+
+{% if not data.has_any %}
+<section class="card empty-state" aria-labelledby="empty-title">
+  <div class="card-h"><h2 id="empty-title">Результатів поки немає</h2></div>
+  <div class="card-b">
+    <p>Таблиці й графіки з'являться тут автоматично, щойно скрипти експериментів запишуть їх у теку
+      <code>outputs/results</code>: підсумок (<code>summary.json</code>), значущість етапів
+      (<code>significance/summary.json</code> і таблиці CSV), перевірку етапів на EatSense
+      (<code>stages/stages_eatsense.json</code>), метрики детектора сигарет і рисунки PNG.</p>
+  </div>
+</section>
+{% else %}
+<nav class="toc" aria-label="Зміст сторінки">
+  {% for t in data.toc %}<a href="#{{ t.id }}"><span class="toc-n">{{ loop.index }}</span>{{ t.label }}</a>{% endfor %}
+</nav>
+
+<div class="sections">
+  {# ------------------------------------------------------------------ 1. Коротко #}
+  <section class="card exp-section" id="summary" aria-labelledby="summary-title">
+    {{ head(1, 'summary', T.summary, 'головні числа') }}
+    <div class="card-b">
+      <p class="section-note">Найважливіші результати однією карткою. Кожне число прочитано з файлів результатів у
+        <code>outputs/results</code> у момент відкриття сторінки; подробиці й довірчі інтервали — у розділах нижче.</p>
+      {% if s.summary %}
+      <div class="tiles">
+        {% for t in s.summary %}
+        <div class="tile{% if t.key %} tile--key{% endif %}">
+          <span class="tile-label">{{ t.label }}</span>
+          <span class="tile-value{% if t.text %} tile-value--text{% endif %}">{{ t.value|cap }}</span>
+          <span class="tile-note">{{ t.note }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}{{ missing('summary.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 2. Точність #}
+  <section class="card exp-section" id="accuracy" aria-labelledby="accuracy-title">
+    {{ head(2, 'accuracy', T.accuracy, 'тест Kinetics') }}
+    <div class="card-b">
+      {% set a = s.accuracy %}
+      <p class="section-note">Наскільки правильно кожна модель і їх поєднання визначають одну з 9 дій на тестових
+        відео Kinetics — їх не використовували ні для навчання, ні для підбору порогів.</p>
+      {% if a %}
+      <div class="howto"><b>Як читати.</b> Точність — частка відео, де дію визначено правильно; macro-F1 — середня
+        якість за 9 класами (кожна дія важить однаково). Під числом — 95&nbsp;% довірчий інтервал: бутстреп за
+        відео YouTube{% if a.n_boot %}, {{ a.n_boot }} повторів{% endif %}. Стовпець «Сіди» — середнє ± стандартне
+        відхилення точності окремих навчань із різними випадковими початковими значеннями.</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Модель</th><th scope="col">Прогноз</th><th scope="col" class="num">Відео</th><th scope="col" class="num">Точність</th><th scope="col" class="num">Macro-F1</th><th scope="col" class="num">Сіди: точність</th></tr></thead>
+          <tbody>
+            {% for r in a.rows %}
+            <tr class="{% if r.key %}row-key{% elif r.fusion %}row-fusion{% endif %}">
+              <th scope="row">{{ r.name }}<span class="ci">{{ r.net }}</span></th>
+              <td>{{ r.src }}</td><td class="num">{{ r.n }}</td>
+              {{ cell(r.acc) }}{{ cell(r.f1) }}<td class="num">{{ r.seeds }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="grid-2 grid-2--tight">
+        <div>
+          <h3 class="split-h">Точність, повнота і F1 за класами <span class="h-note">· поєднання, логістична регресія</span></h3>
+          {% if a.per_class %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th scope="col">Дія</th><th scope="col" class="num">Точність</th><th scope="col" class="num">Повнота</th><th scope="col" class="num">F1</th><th scope="col" class="num">Відео</th></tr></thead>
+              <tbody>
+                {% for r in a.per_class %}<tr{% if r.smoking %} class="row-key"{% endif %}><td>{{ r.name|cap }}</td><td class="num">{{ r.p }}</td><td class="num">{{ r.r }}</td><td class="num">{{ r.f1 }}</td><td class="num">{{ r.n }}</td></tr>{% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Точність (precision) — яка частка відео, названих цією дією, справді її показує;
+            повнота (recall) — яку частку відео цієї дії знайдено.</p>
+          {% endif %}
+          {% if a.notes %}
+          <h3 class="split-h">Що видно з матриці помилок</h3>
+          <ul class="explain explain--compact">{% for n in a.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+        <div>{{ fig(a.figure, 'figure--plain') }}</div>
+      </div>
+      {% if a.others %}
+      {% call expander('Матриці помилок окремих моделей') %}
+      <div class="figure-grid figure-grid--sm">{% for f in a.others %}{{ fig(f) }}{% endfor %}</div>
+      {% endcall %}
+      {% endif %}
+      {% else %}{{ missing('summary.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 3. Графіки навчання #}
+  <section class="card exp-section" id="training" aria-labelledby="training-title">
+    {{ head(3, 'training', T.training, 'втрати й точність за епохами') }}
+    <div class="card-b">
+      <p class="section-note">Як навчалася кожна модель: зліва — втрати (log loss), справа — точність і macro-F1 на
+        навчальній і валідаційній вибірках. Підпис під графіком прочитано з таблиці історії навчання.</p>
+      {% if s.training %}
+      <div class="howto"><b>Як читати.</b> Якщо крива точності на навчанні йде значно вище, ніж на валідації, модель
+        перенавчається — запам'ятовує навчальні кліпи. Тому зберігається епоха з найкращим macro-F1 саме на
+        валідації, а остаточні числа рахуються на окремому тесті. Повторні навчання з іншим сідом — мініатюри під
+        графіком; натисніть на рисунок, щоб відкрити його в повному розмірі.</div>
+      <div class="curve-grid">
+        {% for c in s.training.cards %}
+        <article class="subcard" aria-labelledby="curve-{{ c.model }}">
+          <div class="subcard-h">
+            <h3 id="curve-{{ c.model }}">{{ c.title }} <span class="h-note">· {{ c.net }}</span></h3>
+            {% if c.main.badge %}<span class="badge badge--sm badge--{{ c.main.tone }}">{{ c.main.badge }}</span>{% endif %}
+          </div>
+          {{ fig(c.main.fig, 'figure--plain') }}
+          {% if c.main.text %}<p class="curve-text">{{ c.main.text }}</p>{% endif %}
+          {% if c.main.csv %}<p class="file-row">Сід {{ c.main.seed }} · <a href="{{ c.main.csv.url }}">{{ c.main.csv.file }}</a></p>{% endif %}
+          {% if c.others %}
+          <div class="thumbs">
+            {% for o in c.others %}
+            <figure class="thumb">
+              {% if o.fig %}<a class="zoom" href="{{ o.fig.url }}" data-caption="{{ o.fig.caption }}"><img src="{{ o.fig.url }}" alt="{{ o.fig.caption }}" loading="lazy"></a>{% endif %}
+              <figcaption>Сід {{ o.seed }}{% if o.h %}: найкраща {{ 'ітерація' if c.boosting else 'епоха' }} {{ o.h.best }}, точність на валідації {{ o.h.va_last|num(3) }}{% endif %}{% if o.badge %} · <span class="tone-{{ o.tone }}">{{ o.badge }}</span>{% endif %}</figcaption>
+            </figure>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}{{ missing('<модель>/history_seed0.csv') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 4. Попарна AUC #}
+  <section class="card exp-section" id="pairs" aria-labelledby="pairs-title">
+    {{ head(4, 'pairs', T.pairs, 'AUC «куріння проти …», тест') }}
+    <div class="card-b">
+      <p class="section-note">Наскільки добре кожна модель відділяє куріння від кожної з восьми схожих дій окремо.</p>
+      {% set p = s.pairs %}
+      {% if p %}
+      <div class="howto"><b>Як читати.</b> AUC — імовірність того, що випадкове відео куріння отримає вищу оцінку
+        «куріння», ніж випадкове відео схожої дії: 1 — розрізнення без помилок, 0,5 — навмання. Оцінка пари —
+        різниця логітів «куріння» і схожої дії; під числом — 95&nbsp;% довірчий інтервал. Виділений стовпець —
+        остаточне поєднання моделей.</div>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Куріння проти …</th>{% for c in p.cols %}<th scope="col" class="num{% if c.name == 'fusion_lr' %} col-key{% endif %}">{{ c.title }}<span class="ci">{{ c.net }}</span></th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for r in p.rows %}<tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{{ cell(c, 'col-key' if p.cols[loop.index0].name == 'fusion_lr' else '') }}{% endfor %}</tr>{% endfor %}
+            <tr class="row-range"><th scope="row">Діапазон</th>{% for x in p.ranges %}<td class="num{% if p.cols[loop.index0].name == 'fusion_lr' %} col-key{% endif %}">{{ x }}</td>{% endfor %}</tr>
+          </tbody>
+        </table>
+      </div>
+      {% if p.notes %}<ul class="explain explain--compact">{% for n in p.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+      {% else %}{{ missing('summary.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 5. Значущість етапів #}
+  <section class="card exp-section exp-section--key" id="significance" aria-labelledby="significance-title">
+    {{ head(5, 'significance', T.significance, 'ΔAUC, значення Шеплі, контроль') }}
+    <div class="card-b">
+      {% set g = s.significance %}
+      <p class="section-note">Серце методу. Для кожної пари «куріння — схожа дія» етап жесту «рука — рот» по черзі
+        приховують у вхідних даних моделей і вимірюють, наскільки падає AUC пари (ΔAUC). Чим більше падіння, тим
+        важливіший етап саме для цієї пари. Для перевірки так само приховують випадковий фрагмент такої ж довжини
+        поза жестом.</p>
+      {% if g %}
+      <ul class="chips-list sig-info">
+        <li class="chip"><b>{{ g.info.n_clips }}</b><span>тестових кліпів із затримкою ({{ g.info.n_videos }} відео YouTube)</span></li>
+        <li class="chip"><b>{{ g.info.no_hold }}</b><span>кліпів без затримки пропущено</span></li>
+        <li class="chip"><b>{{ g.info.n_boot }}</b><span>повторів бутстрепу за відео</span></li>
+      </ul>
+      {{ fig(g.figure, 'figure--plain figure--heatmap') }}
+
+      <h3 class="split-h">Головна таблиця: падіння AUC при прихованому етапі <span class="h-note">· середнє послідовнісних моделей і сідів, «заморожування»</span></h3>
+      {{ legend_sig() }}
+      <div class="table-wrap">
+        <table class="data-table data-table--dense sig-table">
+          <thead><tr><th scope="col">Куріння проти …</th>{% for h in data.stage_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}{% if g.has_rhythm %}<th scope="col" class="num">Повтори жесту<span class="ci">модель етапів</span></th>{% endif %}<th scope="col">Ключовий етап</th><th scope="col">Найвагоміша ознака</th></tr></thead>
+          <tbody>
+            {% for r in g.main %}
+            <tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{{ cell(c) }}{% endfor %}{% if g.has_rhythm %}{% if r.rhythm %}{{ cell(r.rhythm) }}{% else %}<td class="num">—</td>{% endif %}{% endif %}
+              <td>{% if r.key %}<span class="badge badge--sm badge--brand">{{ r.key }}</span>{% else %}<span class="muted">не встановлено</span>{% endif %}</td>
+              <td>{{ (r.feature or '—')|cap }}{% if r.feature and not r.feature_ok %} <span class="muted">(ДІ перетинає 0)</span>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">ΔAUC = AUC(усе видно) − AUC(етап приховано). Ключовий етап — найбільше ΔAUC серед етапів, у яких
+        нижня межа ДІ вище нуля і падіння більше, ніж від приховування випадкового фрагмента такої ж довжини (на
+        кліпах, де фрагмент повністю поза жестом). «Не встановлено» — жоден етап не пройшов обидві умови.
+        {% if g.has_rhythm %}Повтори жесту — кількість циклів, їх частота й інтервал між ними (лише в моделі етапів).{% endif %}</p>
+
+      {% if g.insights %}
+      <div class="insights" aria-labelledby="insights-title">
+        <h3 class="split-h" id="insights-title">Що це означає</h3>
+        <ul class="explain">{% for i in g.insights %}<li><b>{{ i.lead }}</b> {{ i.text }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+
+      {% if g.shapley %}
+      <h3 class="split-h">Точні значення Шеплі <span class="h-note">· внесок етапу в різницю логітів «куріння − схожа дія»</span></h3>
+      <p class="hint">Значення Шеплі ділить рішення моделі між етапами чесно: враховує всі 16 комбінацій прихованих
+        етапів (для моделі етапів — 32, разом із повторами жесту). Число — середня різниця внеску на відео куріння й на
+        відео схожої дії: більше — етап сильніше розводить класи. Виділено найбільший внесок у рядку.</p>
+      <div class="table-wrap table-wrap--tall">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Модель</th><th scope="col">Куріння проти …</th>{% for h in data.group_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for r in g.shapley %}<tr{% if loop.index0 and g.shapley[loop.index0 - 1].model != r.model %} class="row-sep"{% endif %}><td>{{ r.model }}<span class="ci">{{ r.net }}</span></td><th scope="row">{{ r.pair|cap }}</th>{% for c in r.cells %}{% if c %}{{ cell(c) }}{% else %}<td class="num muted">—</td>{% endif %}{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if g.groups %}
+      <h3 class="split-h">Модель етапів: важливість груп ознак <span class="h-note">· ознаки етапу переставлено між відео пари</span></h3>
+      <p class="hint">Для моделі етапів (градієнтний бустинг) ознаки одного етапу, наприклад усі ознаки затримки,
+        разом перемішують між відео пари — і дивляться, наскільки падає AUC. Тут же — повтори жесту (ритм).</p>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Куріння проти …</th>{% for h in data.group_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in g.groups %}<tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{{ cell(c) }}{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% if g.groups_absent %}
+      {% call expander('Допоміжний режим: ознаки етапу замінено на «етапу немає»') %}
+      <p class="hint">Так модель бачить відео, у якому етапу просто немає. Для затримки це поза навчальним розподілом
+        (без затримки не буває циклів), тому ці числа — лише для порівняння.</p>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Куріння проти …</th>{% for h in data.group_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in g.groups_absent %}<tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{{ cell(c) }}{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endcall %}
+      {% endif %}
+      {% endif %}
+
+      {% if g.features %}
+      <h3 class="split-h">Три найвагоміші ознаки для кожної пари <span class="h-note">· модель етапів, перестановка однієї ознаки</span></h3>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Куріння проти …</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th></tr></thead>
+          <tbody>
+            {% for r in g.features %}<tr><th scope="row">{{ r.name|cap }}</th>{% for f in r.feats %}<td class="feat{% if not f.pos %} cell-ns{% endif %}">{{ f.label }}<span class="ci">{{ f.group }} · ΔAUC {{ f.text }} {{ f.ci }}</span></td>{% endfor %}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if g.control %}
+      <h3 class="split-h">Контроль: випадковий фрагмент такої ж довжини</h3>
+      <p class="hint">Щоб падіння AUC не пояснювалося просто тим, що зникла частина відео, так само приховують
+        випадковий фрагмент тієї ж довжини поза жестом. Чесне порівняння етапу з таким фрагментом можливе лише на
+        «чистих» кліпах, де фрагмент повністю поза жестом; частка таких кліпів:
+        {% for h in data.stage_heads %}{{ h }} — {{ g.control.clean[loop.index0] }}{{ '; ' if not loop.last else '.' }}{% endfor %}</p>
+      <div>
+        <div>
+          <h4 class="sub-h">Перевага етапу над фрагментом <span class="h-note">· AUC(фрагмент приховано) − AUC(етап приховано), чисті кліпи</span></h4>
+          <div class="table-wrap">
+            <table class="data-table data-table--dense">
+              <thead><tr><th scope="col">Куріння проти …</th>{% for h in data.stage_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for r in g.control.excess %}<tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{% if c.na %}<td class="num muted">не застосовано<span class="ci">n = {{ c.n }}</span></td>{% else %}<td class="num{% if c.pos %} cell-sig cell-good{% else %} cell-ns{% endif %}">{{ c.text }}<span class="ci">{{ c.ci }}, n = {{ c.n }}</span></td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+            </table>
+          </div>
+          <p class="table-note">Зелене — етап значуще важливіший за випадковий фрагмент (нижня межа ДІ вище нуля); n —
+            кількість чистих кліпів у парі.</p>
+        </div>
+        <div>
+          <h4 class="sub-h">Падіння AUC при прихованому випадковому фрагменті <span class="h-note">· усі кліпи</span></h4>
+          <div class="table-wrap">
+            <table class="data-table data-table--dense">
+              <thead><tr><th scope="col">Куріння проти …</th>{% for h in data.stage_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+              <tbody>{% for r in g.control.control %}<tr><th scope="row">{{ r.name|cap }}</th>{% for c in r.cells %}{{ cell(c) }}{% endfor %}</tr>{% endfor %}</tbody>
+            </table>
+          </div>
+          <p class="table-note">Стовпець — етап, якому відповідає довжина фрагмента. Фрагмент ставлять у спокої, де
+            можливо, тому на коротких кліпах він інколи зачіпає жест.</p>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if g.stability %}
+      <h3 class="split-h">Стійкість порядку етапів <span class="h-note">· τ Кендалла</span></h3>
+      <p class="hint">Чи не змінюється порядок етапів за важливістю, якщо перенавчити модель з іншим сідом, сховати етап
+        інакше або порахувати Шеплі замість ΔAUC. τ = 1 — порядок той самий, 0 — жодного зв'язку.</p>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Що порівнюємо</th><th scope="col">A</th><th scope="col">B</th><th scope="col" class="num">τ (середнє)</th><th scope="col" class="num">Порівнянь</th></tr></thead>
+          <tbody>{% for r in g.stability %}<tr><td>{{ r.kind }}</td><td>{{ r.a }}</td><td>{{ r.b }}</td><td class="num">{{ r.tau_text }}</td><td class="num">{{ r.n }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endif %}
+
+      {% if g.by_model %}
+      {% call expander('ΔAUC окремо для кожної моделі й способу приховування') %}
+      <p class="hint">Середнє за сідами. Заморожування — повтор останнього видимого кадру; нейтральне заповнення —
+        «нічого не видно»; вилучення — кадри етапу прибрано. Виділено найбільше значення в рядку.</p>
+      <div class="table-wrap table-wrap--tall">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Модель</th><th scope="col">Спосіб</th><th scope="col">Куріння проти …</th>{% for h in data.stage_heads %}<th scope="col" class="num">{{ h|cap }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in g.by_model %}<tr><td>{{ r.model }}<span class="ci">{{ r.net }}</span></td><td>{{ r.strategy }}</td><th scope="row">{{ r.pair|cap }}</th>{% for c in r.cells %}<td class="num{% if c.top %} cell-top{% endif %}">{{ c.text }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endcall %}
+      {% endif %}
+      {% if g.info.models %}<p class="table-note">Моделі й сіди в аналізі: {{ g.info.models }}.</p>{% endif %}
+      {% else %}{{ missing('significance/summary.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 6. EatSense #}
+  <section class="card exp-section" id="eatsense" aria-labelledby="eatsense-title">
+    {{ head(6, 'eatsense', T.eatsense, 'еталонна покадрова розмітка') }}
+    <div class="card-b">
+      {% set e = s.eatsense %}
+      <p class="section-note">Чи правильно правила ділять жест на етапи. EatSense має ручну покадрову розмітку
+        «рука до рота → їсти / пити → рука від рота», яку порівняно з нашим поділом на «рука піднімається →
+        затримка біля рота → рука опускається».</p>
+      {% if e %}
+      <div class="howto"><b>Як читати.</b> Точність / повнота / F1 — за кадрами для кожного етапу. «Затримки як події»
+        — скільки еталонних затримок знайдено (повнота) і скільки знайдених затримок справжні (точність). LOVO —
+        параметри підбирали на чотирьох відео, а оцінювали на п'ятому, і так для кожного з п'яти.</div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Показник</th>{% for c in e.cols %}<th scope="col" class="num">{{ c.title }}<span class="ci">{{ c.sub }}</span></th>{% endfor %}</tr></thead>
+          <tbody>{% for r in e.rows %}<tr{% if r.key %} class="row-key"{% endif %}><td>{{ r.label }}</td>{% for v in r['values'] %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <h3 class="split-h">Медіанна тривалість етапу: еталон / наш поділ, с</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Етап</th>{% for c in e.cols %}<th scope="col" class="num">{{ c.title }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in e.durations %}<tr><td>{{ r.name }}</td>{% for v in r['values'] %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% if e.videos %}
+      {% call expander('LOVO: кожне з відео окремо') %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Відео</th><th scope="col" class="num">Кадрів</th><th scope="col" class="num">Поріг near_thr</th><th scope="col" class="num">Точність кадрів</th><th scope="col" class="num">Середній F1</th><th scope="col" class="num">Затримки: повнота / точність</th></tr></thead>
+          <tbody>{% for v in e.videos %}<tr><td><code>{{ v.video }}</code></td><td class="num">{{ v.frames }}</td><td class="num">{{ v.near_thr }}</td><td class="num">{{ v.acc }}</td><td class="num">{{ v.mean_f1 }}</td><td class="num">{{ v.events }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endcall %}
+      {% endif %}
+      <div class="alert alert--warn notes" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+        <div><b>Етап «видих» не перевірено.</b><p>В EatSense немає розмітки видиху, тому наш «видих» там рахується як
+          «поза жестом». Висновки про видих спираються лише на поведінку моделей, а не на перевірений поділ.
+          Кадри EatSense на сайті не показуються (ліцензія — лише академічне використання).</p></div>
+      </div>
+      {% if e.params %}<p class="table-note">Остаточні параметри поділу на етапи: <a href="{{ e.params.url }}">{{ e.params.file }}</a>.</p>{% endif %}
+      {% else %}{{ missing('stages/stages_eatsense.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 7. Тривалості #}
+  <section class="card exp-section" id="durations" aria-labelledby="durations-title">
+    {{ head(7, 'durations', T.durations, 'Kinetics, навчання й валідація') }}
+    <div class="card-b">
+      {% set d = s.durations %}
+      <p class="section-note">Скільки триває кожен етап жесту в кожній дії за нашим автоматичним поділом.</p>
+      {% if d %}
+      <div class="howto"><b>Як читати.</b> Велике число — медіана тривалості етапу в секундах за всіма жестами класу;
+        під ним — межі середньої половини значень (Q1–Q3) і кількість жестів n.{% if d.exhale_max %} Тривалість
+        «видиху» обмежена {{ d.exhale_max }}&nbsp;с за правилами поділу.{% endif %}</div>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Дія</th><th scope="col" class="num">Кліпів</th><th scope="col" class="num">Із затримкою</th><th scope="col" class="num">Циклів на кліп</th>{% for h in data.stage_heads %}<th scope="col" class="num">{{ h|cap }}, с</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for r in d.table %}
+            <tr{% if r.smoking %} class="row-key"{% endif %}><th scope="row">{{ r.name|cap }}</th><td class="num">{{ r.n }}</td><td class="num">{{ r.with_hold }}</td>
+              <td class="num">{{ r.cycles.text }}{% if r.cycles.iqr %}<span class="ci">{{ r.cycles.iqr }}</span>{% endif %}</td>
+              {% for c in r.stages %}<td class="num">{{ c.text }}{% if c.iqr %}<span class="ci">{{ c.iqr }} · n = {{ c.n }}</span>{% endif %}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if d.compare %}
+      <h3 class="split-h">Куріння проти схожих дій: тривалість затримки і кількість циклів <span class="h-note">· тест Манна — Вітні, поправка Холма</span></h3>
+      <p class="hint">δ Кліффа — розмір ефекту від −1 до 1: від'ємний — у куріння значення менші. «Значуща» — p після
+        поправки на множинні порівняння менше 0,05.</p>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Дія</th><th scope="col">Ознака</th><th scope="col" class="num">Медіана: куріння</th><th scope="col" class="num">Медіана: дія</th><th scope="col" class="num">δ Кліффа</th><th scope="col" class="num">p (Холм)</th><th scope="col">Різниця</th></tr></thead>
+          <tbody>{% for r in d.compare %}<tr><th scope="row">{{ r.name|cap }}</th><td>{{ r.feature }}</td><td class="num">{{ r.smoking }}</td><td class="num">{{ r.other }}</td><td class="num">{{ r.delta }}</td><td class="num">{{ r.p }}</td><td>{% if r.sig %}<span class="badge badge--sm badge--good">значуща</span>{% else %}<span class="muted">не доведена</span>{% endif %}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if d.literature %}
+      <h3 class="split-h">Порівняння з літературою</h3>
+      <div class="prose report-body">{{ d.literature }}</div>
+      {% endif %}
+      {% if d.sens %}
+      {% call expander('Чутливість до мінімальної тривалості затримки') %}
+      <p class="hint">Медіана затримки, с / медіана циклів на кліп / частка кліпів із затримкою — якщо не враховувати
+        затримки, коротші за поріг.</p>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Дія</th>{% for h in d.sens_heads %}<th scope="col" class="num">мін. затримка {{ h }}&nbsp;с</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in d.sens %}<tr><th scope="row">{{ r.name|cap }}</th>{% for v in r['values'] %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endcall %}
+      {% endif %}
+      {% else %}{{ missing('stages/stage_stats.csv') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 8. HMDB і надійність #}
+  <section class="card exp-section" id="hmdb" aria-labelledby="hmdb-title">
+    {{ head(8, 'hmdb', T.hmdb, 'інший набір відео; рівні надійності') }}
+    <div class="card-b">
+      {% set h = s.hmdb %}
+      <p class="section-note">Перевірка на зовсім іншому наборі відео (HMDB51) і на тому, чи можна довіряти рівню
+        надійності, який сайт показує поруч із висновком.</p>
+      {% if h %}
+      {% if h.rows %}
+      <div class="alert alert--info" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+        <div><b>HMDB51 — інший домен.</b><p>Це переважно фрагменти фільмів (інше освітлення, ракурси, монтаж), а
+          моделі вчилися на відео YouTube з Kinetics. Тому числа тут нижчі: вони показують, як метод переноситься на
+          незнайомі відео, а не його якість на типових даних. Оцінка — лише три класи (куріння, пиття, їжа), а
+          жування, розмова, сміх, усмішка й поцілунок — «інші дії» для підрахунку хибних тривог.</p></div>
+      </div>
+      <div class="howto"><b>Як читати.</b> Поріг імовірності куріння підібрано на валідації Kinetics так, щоб хибних
+        тривог там було{% if h.val_fpr %} не більше {{ h.val_fpr }}{% else %} мало{% endif %}. «Хибні тривоги» — частка «інших дій» HMDB51, на яких модель сказала
+        «куріння»; «повнота» — частка відео куріння HMDB51, які вона знайшла.</div>
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Модель</th><th scope="col" class="num">Відео (3 класи)</th><th scope="col" class="num">Точність, 3 класи</th><th scope="col" class="num">Macro-F1</th><th scope="col" class="num">Поріг P(куріння)</th><th scope="col" class="num">Хибні тривоги</th><th scope="col" class="num">Повнота «куріння»</th></tr></thead>
+          <tbody>
+            {% for r in h.rows %}<tr class="{% if r.key %}row-key{% elif r.fusion %}row-fusion{% endif %}"><th scope="row">{{ r.name }}<span class="ci">{{ r.net }}</span></th><td class="num">{{ r.n }}</td>{{ cell(r.acc) }}{{ cell(r.f1) }}<td class="num">{{ r.thr }}</td>{{ cell(r.fa) }}{{ cell(r.recall) }}</tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% call expander('Хибні тривоги за окремими «іншими діями» HMDB51') %}
+      <div class="table-wrap">
+        <table class="data-table data-table--dense">
+          <thead><tr><th scope="col">Модель</th>{% for x in h.other_heads %}<th scope="col" class="num">{{ x|cap }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in h.rows %}<tr><th scope="row">{{ r.name }}<span class="ci">{{ r.net }}</span></th>{% for v in r.by_class %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endcall %}
+      {% endif %}
+      {% if h.levels %}
+      <h3 class="split-h">Надійність висновку <span class="h-note">· пороги підібрано лише на валідації, на тесті — застосовано</span></h3>
+      {% if h.rule %}<p class="hint">Правило: «знижена» — якщо імовірність висновку після поєднання менша за {{ h.rule.t_low }}{% if h.rule.q_min %}
+        або поза видно на частці кадрів, меншій за {{ h.rule.q_min }}{% endif %}; «висока» — якщо імовірність не менша за {{ h.rule.t_high }}
+        і частка моделей, згодних із висновком, не менша за {{ h.rule.a_high }}; інакше — «середня». Мета для «високої» —
+        точність {{ h.rule.target }} на валідації{% if h.rule.met %} (досягнуто){% else %} (не досягнуто){% endif %}.</p>{% endif %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">Рівень</th><th scope="col" class="num">Валідація: відео</th><th scope="col" class="num">Частка</th><th scope="col" class="num">Висновок правильний</th><th scope="col" class="num">Тест: відео</th><th scope="col" class="num">Частка</th><th scope="col" class="num">Висновок правильний</th></tr></thead>
+          <tbody>{% for l in h.levels %}<tr><th scope="row"><span class="badge badge--sm badge--{{ l.tone }}">{{ l.name }}</span></th><td class="num">{{ l.val_n }}</td><td class="num">{{ l.val_share }}</td><td class="num">{{ l.val_acc }}</td><td class="num">{{ l.test_n }}</td><td class="num">{{ l.test_share }}</td><td class="num"><b>{{ l.test_acc }}</b></td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% else %}{{ missing('summary.json або fusion/reliability.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 9. Детектор #}
+  <section class="card exp-section" id="detector" aria-labelledby="detector-title">
+    {{ head(9, 'detector', T.detector, 'донавчено на CigDet') }}
+    <div class="card-b">
+      {% set dt = s.detector %}
+      <p class="section-note">YOLO11n, донавчений шукати сигарету в області «рука + рот». Його впевненість — одна з
+        ознак затримки біля рота в моделі етапів.</p>
+      {% if dt %}
+      <div class="howto"><b>Як читати.</b> mAP50 — середня точність знаходження сигарети, якщо рамка перекриває
+        еталонну хоча б наполовину (1 — ідеально). Хибні спрацювання перевірено на окремих фото людей, які не курять
+        (п'ють, користуються інгалятором чи телефоном, кашляють).</div>
+      <div class="grid-2 grid-2--tight grid-2--wide-left">
+        <div class="table-wrap">
+          <table class="data-table data-table--kv">
+            <thead><tr><th scope="col">Метрика</th><th scope="col" class="num">Значення</th></tr></thead>
+            <tbody>{% for r in dt.rows %}<tr{% if r.key %} class="row-key"{% endif %}><td>{{ r.label }}</td><td class="num wrap">{{ r.value }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        {% if dt.train %}
+        <div class="table-wrap">
+          <table class="data-table data-table--kv">
+            <thead><tr><th scope="col">Навчання</th><th scope="col" class="num"></th></tr></thead>
+            <tbody>{% for r in dt.train %}<tr><td>{{ r.label }}</td><td class="num">{{ r.value }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+      {{ fig(dt.figure, 'figure--plain figure--wide') }}
+      {% if dt.dirty %}<p class="table-note">Фото «курять» із набору Smoker Detection не використано як тест: CigDet
+        зібрано з тих самих фото, тож це не була б незалежна перевірка.</p>{% endif %}
+      {% else %}{{ missing('detector/metrics.json') }}{% endif %}
+    </div>
+  </section>
+
+  {# ------------------------------------------------------------------ 10. Звіти #}
+  <section class="card exp-section" id="reports" aria-labelledby="reports-title">
+    {{ head(10, 'reports', T.reports, 'усі таблиці й вихідні файли') }}
+    <div class="card-b">
+      <p class="section-note">Повні звіти, які згенерували скрипти експериментів, — з усіма таблицями, і посилання на
+        вихідні файли (CSV, JSON, PNG).</p>
+      {% for rep in s.reports.reports %}
+      <details class="expander report" id="{{ rep.id }}">
+        <summary>{{ rep.title }} <span class="h-note">· {{ rep.file }}</span>{{ chev() }}</summary>
+        <div class="expander-b prose report-body">
+          <p class="file-row"><a href="{{ rep.url }}">Відкрити {{ rep.file }}</a></p>
+          {{ rep.html }}
+        </div>
+      </details>
+      {% else %}
+      <p class="missing-note">Звітів Markdown поки немає.</p>
+      {% endfor %}
+      {% if s.reports.files %}
+      <h3 class="split-h">Вихідні файли</h3>
+      <div class="file-groups">
+        {% for g in s.reports.files %}
+        <div class="file-group">
+          <h4>{{ g.dir }}</h4>
+          <ul>{% for f in g['items'] %}<li><a href="{{ f.url }}">{{ f.name }}</a> <span class="h-note">{{ f.kb }}&nbsp;КБ</span></li>{% endfor %}</ul>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<dialog class="lightbox" id="lightbox" aria-label="Рисунок у повному розмірі">
+  <div class="lightbox-bar">
+    <span class="lightbox-cap" id="lightbox-cap"></span>
+    <span class="lightbox-actions">
+      <button type="button" class="link-btn" id="lightbox-fit">Справжній розмір</button>
+      <a class="link-btn" id="lightbox-open" href="#" target="_blank" rel="noopener">Відкрити файл</a>
+      <button type="button" class="link-btn link-btn--strong" id="lightbox-close">Закрити</button>
+    </span>
+  </div>
+  <div class="lightbox-body"><img id="lightbox-img" src="data:," alt=""></div>
+</dialog>
+{% endif %}
+{% endblock %}

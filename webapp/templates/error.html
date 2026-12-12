@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card notfound">
+  <span class="notfound-code" aria-hidden="true">{{ code }}</span>
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  <a class="btn btn-primary" href="{{ url_for('index') }}">До аналізу відео</a>
+</section>
+{% endblock %}

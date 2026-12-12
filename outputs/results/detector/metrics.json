@@ -1,0 +1,140 @@
+{
+  "cigdet_test": {
+    "images": 111,
+    "boxes": 111,
+    "ultralytics": {
+      "precision": 0.8481302684949514,
+      "recall": 0.6756756756756757,
+      "mAP50": 0.7813325407703342,
+      "mAP50_95": 0.38885313572368696
+    },
+    "at_conf_0.25": {
+      "conf": 0.25,
+      "iou": 0.5,
+      "tp": 78,
+      "fp": 30,
+      "fn": 33,
+      "precision": 0.7222222222222222,
+      "recall": 0.7027027027027027,
+      "f1": 0.7123287671232876
+    }
+  },
+  "smoker_notsmoking_testing_fp": {
+    "conf": 0.25,
+    "images": 112,
+    "with_detection": 3,
+    "rate": 0.026785714285714284,
+    "ci95": [
+      0.009150654164698513,
+      0.07580673592659858
+    ],
+    "at_conf_0.5": {
+      "conf": 0.5,
+      "images": 112,
+      "with_detection": 1,
+      "rate": 0.008928571428571428,
+      "ci95": [
+        0.0015778140883850773,
+        0.04884966619503642
+      ]
+    },
+    "top_false_alarms": [
+      {
+        "image": "notsmoking_0233.jpg",
+        "conf": 0.553
+      },
+      {
+        "image": "notsmoking_0515.jpg",
+        "conf": 0.46
+      },
+      {
+        "image": "notsmoking_0251.jpg",
+        "conf": 0.351
+      },
+      {
+        "image": "notsmoking_0504.jpg",
+        "conf": 0.217
+      },
+      {
+        "image": "notsmoking_0514.jpg",
+        "conf": 0.186
+      }
+    ]
+  },
+  "smoker_smoking_testing_detection_info_only": {
+    "conf": 0.25,
+    "images": 112,
+    "with_detection": 87,
+    "rate": 0.7767857142857143,
+    "ci95": [
+      0.6912242655289212,
+      0.8439893364931502
+    ],
+    "identical_to_cigdet_test": 111,
+    "note": "NOT a clean test: these photos are the source of CigDet test (byte-identical files)"
+  },
+  "dataset": {
+    "train": {
+      "labelled": 379,
+      "background": 358
+    },
+    "val": {
+      "labelled": 67,
+      "background": 90
+    },
+    "test": {
+      "labelled": 111,
+      "background": 0
+    }
+  },
+  "training": {
+    "run": "cigarette_yolo11n",
+    "imgsz": 320,
+    "batch": 32,
+    "device": "mps",
+    "epochs_max": 50,
+    "epochs_run": 50,
+    "best_epoch": 41,
+    "minutes": 43.2,
+    "val_at_best": {
+      "precision": 0.7447,
+      "recall": 0.56716,
+      "mAP50": 0.66727,
+      "mAP50-95": 0.35098
+    }
+  },
+  "candidate_runs": [
+    {
+      "run": "cigarette_yolo11n",
+      "imgsz": 320,
+      "batch": 32,
+      "device": "mps",
+      "epochs_max": 50,
+      "epochs_run": 50,
+      "best_epoch": 41,
+      "minutes": 43.2,
+      "val_at_best": {
+        "precision": 0.7447,
+        "recall": 0.56716,
+        "mAP50": 0.66727,
+        "mAP50-95": 0.35098
+      }
+    },
+    {
+      "run": "cigarette_yolo11n_e80",
+      "imgsz": 320,
+      "batch": 32,
+      "device": "mps",
+      "epochs_max": 80,
+      "epochs_run": 80,
+      "best_epoch": 77,
+      "minutes": 39.5,
+      "val_at_best": {
+        "precision": 0.73324,
+        "recall": 0.73134,
+        "mAP50": 0.73568,
+        "mAP50-95": 0.32247
+      }
+    }
+  ]
+}

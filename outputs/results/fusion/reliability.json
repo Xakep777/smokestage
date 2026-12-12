@@ -1,0 +1,54 @@
+{
+  "thresholds": {
+    "t_high": 0.3,
+    "a_high": 0.25,
+    "t_low": 0.7186249235683954,
+    "q_min": 0.0,
+    "target_high": 0.95,
+    "target_low": 0.7,
+    "target_met": true,
+    "min_n": 10
+  },
+  "quality_key": "valid_frac",
+  "models": [
+    "stage",
+    "frames",
+    "stgcn",
+    "r2plus1d"
+  ],
+  "note": "thresholds chosen on out-of-fold VAL predictions; test numbers are applied, not tuned",
+  "val": {
+    "висока": {
+      "n": 372,
+      "share": 0.6876155268022182,
+      "accuracy": 0.9516129032258065
+    },
+    "середня": {
+      "n": 1,
+      "share": 0.0018484288354898336,
+      "accuracy": 0.0
+    },
+    "знижена": {
+      "n": 168,
+      "share": 0.31053604436229204,
+      "accuracy": 0.4880952380952381
+    }
+  },
+  "test": {
+    "висока": {
+      "n": 757,
+      "share": 0.700925925925926,
+      "accuracy": 0.940554821664465
+    },
+    "середня": {
+      "n": 0,
+      "share": 0.0,
+      "accuracy": null
+    },
+    "знижена": {
+      "n": 323,
+      "share": 0.29907407407407405,
+      "accuracy": 0.5572755417956656
+    }
+  }
+}
